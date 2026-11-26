@@ -153,7 +153,7 @@ async function load() {
   try {
     const r = await gh('ads.json');
     if (r.status === 404) { cfg = { enabled: true, ads: [] }; sha = null; saved = ''; }
-    else { const j = await r.json(); if (!r.ok) throw new Error(j.message); sha = j.sha; saved = textFromB64(j.content); cfg = fromJson(JSON.parse(saved)); }
+    else { const j = await r.json(); if (!r.ok) throw new Error(j.message); sha = j.sha; cfg = fromJson(JSON.parse(textFromB64(j.content))); saved = publicJson(cfg); }
     removed.clear(); render();
   } catch (e) { $('#app').innerHTML = `<div class="card"><p style="color:var(--bad)">${esc(e.message)}</p><button id="re">נסה שוב</button></div>`; $('#re').onclick = load; }
 }
