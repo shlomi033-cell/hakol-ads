@@ -1,6 +1,6 @@
 {
   "enabled": true,
   "ads": [
-    { "video": "test1.mp4", "click": "https://example.com", "ratio": 4, "start": "2026-11-01", "end": "2026-12-31" }
+    { "video": "test1.mp4", "click": "https://example.com", "ratio": 4, "start": "2026-01-01", "end": "2026-01-31" }
   ]
 }
