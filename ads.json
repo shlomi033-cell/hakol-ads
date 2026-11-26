@@ -1,7 +1,21 @@
 {
   "enabled": true,
   "ads": [
-    { "video": "test1.mp4", "click": "https://example.com", "ratio": 4, "start": "2026-11-01", "end": "2026-12-31" },
-    { "video": "test2.mp4", "click": "https://example.org", "ratio": 4, "start": "2026-11-01", "end": "2026-12-31" }
+    {
+      "video": "test1.mp4",
+      "click": "https://example.com",
+      "ratio": 4,
+      "start": "2026-11-01",
+      "end": "2026-12-31",
+      "enabled": false
+    },
+    {
+      "video": "test2.mp4",
+      "click": "https://example.org",
+      "ratio": 4,
+      "start": "2026-11-01",
+      "end": "2026-12-31",
+      "enabled": false
+    }
   ]
 }
