@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ניהול פרסומות – הקול כתוב</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1b1d21; --mute:#667085; --line:#e3e6eb; --pri:#1565c0; --ok:#2e7d32; --warn:#b26a00; --bad:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  header { background:var(--pri); color:#fff; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  header h1 { font-size:19px; margin:0; }
+  header button { background:transparent; color:#fff; border:1px solid #ffffff88; }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  p { margin:6px 0; line-height:1.5; }
+  .mute { color:var(--mute); font-size:14px; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:#fff; padding:9px 14px; cursor:pointer; }
+  button.pri { background:var(--pri); color:#fff; border-color:var(--pri); font-weight:600; }
+  button.bad { color:var(--bad); }
+  button:disabled { opacity:.45; cursor:default; }
+  input[type=text], input[type=url], input[type=password], input[type=date] { font:inherit; width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  label.f { display:block; font-size:14px; color:var(--mute); margin:10px 0 4px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row > .grow { flex:1; min-width:140px; }
+  .switch { display:flex; align-items:center; gap:12px; font-size:17px; font-weight:600; cursor:pointer; user-select:none; }
+  .switch input { width:22px; height:22px; }
+  .now { padding:12px 14px; border-radius:12px; font-weight:600; }
+  .now.on { background:#e8f5e9; color:var(--ok); } .now.house { background:#fff4e5; color:var(--warn); } .now.off { background:#eceff1; color:#455a64; }
+  .ad { border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:12px; }
+  .ad .media { width:100%; border-radius:10px; background:#111; display:block; }
+  .ad .media.empty { aspect-ratio:4; display:flex; align-items:center; justify-content:center; color:#bbb; font-size:14px; }
+  .badge { display:inline-block; font-size:13px; padding:3px 9px; border-radius:20px; font-weight:600; }
+  .b-live { background:#e8f5e9; color:var(--ok); } .b-future { background:#e3f2fd; color:var(--pri); } .b-past { background:#fdecea; color:var(--bad); } .b-off { background:#eceff1; color:#455a64; }
+  .chk { display:inline-flex; align-items:center; gap:6px; margin-left:14px; font-size:15px; }
+  .chk input { width:18px; height:18px; }
+  .savebar { position:sticky; bottom:0; background:#fffde7; border-top:1px solid #f0e6a0; padding:12px 16px; display:none; align-items:center; justify-content:space-between; gap:10px; }
+  .savebar.show { display:flex; }
+  #msg { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#323232; color:#fff; padding:10px 16px; border-radius:10px; display:none; max-width:90%; z-index:9; }
+  ol.steps { padding-inline-start:20px; } ol.steps li { margin:6px 0; line-height:1.5; }
+  code { background:#eef1f5; padding:1px 6px; border-radius:6px; direction:ltr; display:inline-block; }
+  a { color:var(--pri); }
+</style>
+</head>
+<body>
+<header>
+  <h1>📢 ניהול פרסומות – הקול כתוב</h1>
+  <button id="logout" hidden>התנתק</button>
+</header>
+<main id="app"><div class="card">טוען…</div></main>
+<div class="savebar" id="savebar">
+  <span>יש שינויים שלא נשמרו</span>
+  <span class="row"><button id="undo">בטל שינויים</button><button class="pri" id="save">💾 שמור ופרסם</button></span>
+</div>
+<div id="msg"></div>
+
+<script>
+const OWNER = 'shlomi033-cell', REPO = 'hakol-ads', BRANCH = 'main';
+const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
+const MAX_MB = 8, WARN_MB = 3;
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=hakol-ads+admin&description=' +
+  encodeURIComponent('דף ניהול הפרסומות של הקול כתוב') + '&target_name=' + OWNER + '&contents=write';
+
+let token = null; try { token = localStorage.getItem('hk_ads_token'); } catch (e) {}
+let cfg = null, saved = '', sha = null;   // cfg = what is being edited; saved = last published JSON text
+let removed = new Set();                    // media files whose ad was deleted (cleaned up after save)
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+function toast(t, ms = 3500) { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = 'none', ms); }
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+async function gh(path, opt = {}) {
+  const r = await fetch(API + path + (opt.method ? '' : '?ref=' + BRANCH + '&t=' + Date.now()), {
+    ...opt, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opt.headers || {}) } });
+  if (r.status === 401) { throw new Error('המפתח לא תקין או שפג תוקפו. התנתק והכנס מפתח חדש.'); }
+  return r;
+}
+function b64FromBytes(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+const b64FromText = t => b64FromBytes(new TextEncoder().encode(t));
+const textFromB64 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
+
+// ---------- clean JSON exactly as the app reads it ----------
+function publicJson(c) {
+  const out = { enabled: !!c.enabled, ads: c.ads.map(a => {
+    const o = {};
+    if (a.name) o.name = a.name;
+    o[a.kind] = a.media;
+    if (a.click) o.click = a.click;
+    o.ratio = a.ratio || 4;
+    if (a.start) o.start = a.start;
+    if (a.end) o.end = a.end;
+    const w = []; if (a.main) w.push('main'); if (a.quick) w.push('quick');
+    if (w.length === 1) o.where = w;
+    if (!a.enabled || w.length === 0) o.enabled = false;
+    return o; }) };
+  return JSON.stringify(out, null, 2) + '\n';
+}
+function fromJson(j) {
+  return { enabled: j.enabled !== false, ads: (j.ads || []).map(o => {
+    const where = Array.isArray(o.where) ? o.where : ['main', 'quick'];
+    return { name: o.name || '', kind: o.video ? 'video' : 'image', media: o.video || o.image || '', click: o.click || '',
+      ratio: o.ratio || 4, start: o.start || '', end: o.end || '', main: where.includes('main'), quick: where.includes('quick'),
+      enabled: o.enabled !== false };
+  }) };
+}
+function status(a) {
+  if (!a.enabled || (!a.main && !a.quick)) return ['off', 'מושבתת'];
+  const t = today();
+  if (a.start && a.start > t) return ['future', 'תתחיל ב-' + fmt(a.start)];
+  if (a.end && a.end < t) return ['past', 'הסתיימה'];
+  return ['live', a.end ? 'פעילה עד ' + fmt(a.end) : 'פעילה'];
+}
+const fmt = d => d ? d.split('-').reverse().join('.') : '';
+
+// ---------- screens ----------
+function loginScreen(err) {
+  $('#logout').hidden = true;
+  $('#app').innerHTML = `
+  <div class="card">
+    <h2>כניסה ראשונה – פעם אחת בלבד</h2>
+    <p>כדי שהדף הזה יוכל לשמור שינויים ב-GitHub, הוא צריך "מפתח" (token). המפתח נשמר רק בדפדפן הזה.</p>
+    <ol class="steps">
+      <li>לחץ <a href="${TOKEN_URL}" target="_blank" rel="noopener"><b>כאן ליצירת מפתח</b></a> (נפתח ב-GitHub, צריך להיות מחובר).</li>
+      <li>ב-<b>Expiration</b> בחר את התקופה הארוכה ביותר שמוצעת.</li>
+      <li>ב-<b>Repository access</b> בחר <b>Only select repositories</b> ואז את <code>hakol-ads</code>.</li>
+      <li>ודא שב-<b>Permissions</b> מופיע <b>Contents: Read and write</b> (כבר מסומן).</li>
+      <li>לחץ <b>Generate token</b>, העתק את המפתח (מתחיל ב-<code>github_pat_</code>) והדבק כאן:</li>
+    </ol>
+    <label class="f">המפתח</label>
+    <div class="row"><input class="grow" type="password" id="tok" placeholder="github_pat_…" autocomplete="off"><button class="pri" id="go">כניסה</button></div>
+    ${err ? `<p style="color:var(--bad)">${esc(err)}</p>` : ''}
+    <p class="mute">המפתח מאפשר לשנות רק את תיקיית hakol-ads. אם תאבד אותו – פשוט צור חדש.</p>
+  </div>`;
+  $('#go').onclick = async () => {
+    const t = $('#tok').value.trim(); if (!t) return;
+    token = t;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+      const j = await r.json();
+      if (!r.ok) throw new Error('המפתח לא מתאים (' + r.status + ').');
+      if (!j.permissions || !j.permissions.push) throw new Error('למפתח אין הרשאת כתיבה. ודא Contents: Read and write.');
+      try { localStorage.setItem('hk_ads_token', t); } catch (e) {}
+      load();
+    } catch (e) { token = null; loginScreen(e.message); }
+  };
+}
+
+async function load() {
+  $('#app').innerHTML = '<div class="card">טוען…</div>';
+  try {
+    const r = await gh('ads.json');
+    if (r.status === 404) { cfg = { enabled: true, ads: [] }; sha = null; saved = ''; }
+    else { const j = await r.json(); if (!r.ok) throw new Error(j.message); sha = j.sha; saved = textFromB64(j.content); cfg = fromJson(JSON.parse(saved)); }
+    removed.clear(); render();
+  } catch (e) { $('#app').innerHTML = `<div class="card"><p style="color:var(--bad)">${esc(e.message)}</p><button id="re">נסה שוב</button></div>`; $('#re').onclick = load; }
+}
+
+function dirty() { return publicJson(cfg) !== saved || cfg.ads.some(a => a.file); }
+function touch() { $('#savebar').classList.toggle('show', dirty()); renderNow(); }
+
+function renderNow() {
+  const el = $('#now'); if (!el) return;
+  const live = cfg.ads.filter(a => status(a)[0] === 'live');
+  let cls, t;
+  if (!cfg.enabled) { cls = 'off'; t = '⚪ כרגע: הפרסומות כבויות – באפליקציה אין שום פס.'; }
+  else if (!live.length) { cls = 'house'; t = '🟠 כרגע: אין מודעה בתוקף – מוצג הפס "מקום פרסום זה יכול להיות שלך".'; }
+  else { cls = 'on'; t = live.length === 1 ? '🟢 כרגע: מוצגת מודעה אחת.' : `🟢 כרגע: ${live.length} מודעות מתחלפות, אחת בכל פתיחה, לפי הסדר.`; }
+  el.className = 'now ' + cls; el.textContent = t + (dirty() ? ' (אחרי שמירה)' : '');
+}
+
+function render() {
+  $('#logout').hidden = false;
+  const ads = cfg.ads.map((a, i) => {
+    const [k, label] = status(a);
+    const src = a.preview || a.media;
+    const media = !src ? '<div class="media empty">אין קובץ</div>' : a.kind === 'video'
+      ? `<video class="media" src="${esc(src)}" muted loop autoplay playsinline style="aspect-ratio:${a.ratio}" onerror="this.outerHTML='<div class=&quot;media empty&quot;>התצוגה תופיע בעוד כמה דקות</div>'"></video>`
+      : `<img class="media" src="${esc(src)}" style="aspect-ratio:${a.ratio};object-fit:cover" alt="">`;
+    return `<div class="ad" data-i="${i}">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span class="row"><b>${i + 1}.</b> <span class="badge b-${k}">${label}</span>${a.file ? ' <span class="badge b-future">קובץ חדש – יעלה בשמירה</span>' : ''}</span>
+        <span class="row">
+          <button data-a="up" ${i === 0 ? 'disabled' : ''} title="העלה בסדר">▲</button>
+          <button data-a="down" ${i === cfg.ads.length - 1 ? 'disabled' : ''} title="הורד בסדר">▼</button>
+          <button data-a="del" class="bad">🗑 מחק</button>
+        </span>
+      </div>
+      ${media}
+      <label class="f">שם המודעה (רק בשבילך)</label>
+      <input type="text" data-k="name" value="${esc(a.name)}" placeholder="למשל: פיצה של משה">
+      <label class="f">לאן לוקחת לחיצה על המודעה</label>
+      <input type="url" data-k="click" value="${esc(a.click)}" placeholder="https://… (אפשר להשאיר ריק)" dir="ltr">
+      <div class="row">
+        <div class="grow"><label class="f">מתאריך (ריק = מיד)</label><input type="date" data-k="start" value="${a.start}"></div>
+        <div class="grow"><label class="f">עד תאריך, כולל (ריק = בלי סוף)</label><input type="date" data-k="end" value="${a.end}"></div>
+      </div>
+      <div style="margin-top:12px">
+        <label class="chk"><input type="checkbox" data-k="main" ${a.main ? 'checked' : ''}> במסך הראשי</label>
+        <label class="chk"><input type="checkbox" data-k="quick" ${a.quick ? 'checked' : ''}> בחלון השיתוף</label>
+        <label class="chk"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> פעילה</label>
+      </div>
+      <p class="mute" style="margin-top:8px">קובץ: <code>${esc(a.media || '—')}</code> · יחס ${a.ratio}:1</p>
+    </div>`; }).join('');
+
+  $('#app').innerHTML = `
+  <div class="card">
+    <label class="switch"><input type="checkbox" id="master" ${cfg.enabled ? 'checked' : ''}> פרסומות באפליקציה</label>
+    <p class="mute">כיבוי = האפליקציה נראית בדיוק כמו בלי פרסומות. הדלקה בלי מודעה בתוקף = פס "מקום פרסום זה יכול להיות שלך".</p>
+    <div id="now" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">המודעות (${cfg.ads.length})</h2>
+      <button class="pri" id="add">➕ הוסף מודעה</button></div>
+    <p class="mute">כמה מודעות בתוקף מתחלפות לפי הסדר כאן – אחת בכל פתיחה של האפליקציה. החצים משנים את הסדר.</p>
+    ${ads || '<p class="mute" style="margin-top:14px">אין עדיין מודעות. לחץ "הוסף מודעה".</p>'}
+    <input type="file" id="pick" accept="video/mp4,image/png,image/jpeg,image/webp" hidden>
+  </div>
+  <div class="card mute">
+    <p>💡 סרטון: MP4, רחב ונמוך (למשל 1200×300), בלי קול, עד ${WARN_MB}MB. אפשר גם תמונה (JPG/PNG).</p>
+    <p>⏱ אחרי שמירה הטלפונים מתעדכנים תוך כ-10 דקות, בפתיחה הבאה של האפליקציה.</p>
+  </div>`;
+
+  $('#master').onchange = e => { cfg.enabled = e.target.checked; touch(); };
+  $('#add').onclick = () => $('#pick').click();
+  $('#pick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addFile(f); };
+  document.querySelectorAll('.ad').forEach(card => {
+    const a = cfg.ads[+card.dataset.i];
+    card.querySelectorAll('[data-k]').forEach(inp => {
+      const ev = inp.type === 'checkbox' ? 'change' : 'input';
+      inp.addEventListener(ev, () => {
+        a[inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : inp.value.trim();
+        if (inp.type === 'checkbox' || inp.type === 'date') { if (a.start && a.end && a.end < a.start) toast('תאריך הסיום לפני תאריך ההתחלה'); render(); }
+        touch();
+      });
+    });
+    card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const i = +card.dataset.i;
+      if (b.dataset.a === 'up') [cfg.ads[i - 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i - 1]];
+      if (b.dataset.a === 'down') [cfg.ads[i + 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i + 1]];
+      if (b.dataset.a === 'del') { if (!confirm('למחוק את המודעה' + (a.name ? ' "' + a.name + '"' : '') + '?')) return; if (!a.file && a.media && !/^https?:/.test(a.media)) removed.add(a.media); cfg.ads.splice(i, 1); }
+      render(); touch();
+    });
+  });
+  touch();
+}
+
+function addFile(f) {
+  const isVideo = f.type.startsWith('video/');
+  if (f.size > MAX_MB * 1048576) { alert(`הקובץ גדול מדי (${(f.size / 1048576).toFixed(1)}MB). המקסימום ${MAX_MB}MB, מומלץ עד ${WARN_MB}MB.`); return; }
+  if (f.size > WARN_MB * 1048576 && !confirm(`הקובץ ${(f.size / 1048576).toFixed(1)}MB – כבד לטלפונים. להמשיך בכל זאת?`)) return;
+  const url = URL.createObjectURL(f);
+  const done = (w, h) => {
+    let ratio = w && h ? Math.round(w / h * 100) / 100 : 4;
+    if (ratio < 1.5 || ratio > 8) { alert(`הקובץ ביחס ${ratio}:1. הפס באפליקציה צריך להיות רחב ונמוך (בין 1.5:1 ל-8:1, מומלץ 4:1 כמו 1200×300).`); URL.revokeObjectURL(url); return; }
+    const ext = (f.name.match(/\.(mp4|png|jpe?g|webp)$/i) || [, isVideo ? 'mp4' : 'jpg'])[1].toLowerCase();
+    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    const t = today();
+    cfg.ads.push({ name: f.name.replace(/\.[^.]+$/, ''), kind: isVideo ? 'video' : 'image', media: `ad-${stamp}.${ext}`, click: '', ratio,
+      start: t, end: '', main: true, quick: true, enabled: true, file: f, preview: url });
+    render(); touch();
+    setTimeout(() => { const all = document.querySelectorAll('.ad'); all[all.length - 1]?.scrollIntoView({ behavior: 'smooth' }); }, 50);
+    toast('נוספה מודעה. מלא קישור ותאריכים ולחץ "שמור ופרסם".', 5000);
+  };
+  if (isVideo) { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => done(v.videoWidth, v.videoHeight); v.onerror = () => done(0, 0); v.src = url; }
+  else { const im = new Image(); im.onload = () => done(im.naturalWidth, im.naturalHeight); im.onerror = () => done(0, 0); im.src = url; }
+}
+
+async function save() {
+  const bad = cfg.ads.find(a => a.click && !/^https?:\/\//i.test(a.click));
+  if (bad) { alert('קישור חייב להתחיל ב-https:// (במודעה "' + (bad.name || '') + '")'); return; }
+  const btn = $('#save'); btn.disabled = true; btn.textContent = 'שומר…';
+  try {
+    for (const a of cfg.ads.filter(a => a.file)) {
+      btn.textContent = 'מעלה ' + a.media + '…';
+      const bytes = new Uint8Array(await a.file.arrayBuffer());
+      const r = await gh(encodeURIComponent(a.media), { method: 'PUT', body: JSON.stringify({ message: 'מודעה חדשה: ' + (a.name || a.media), content: b64FromBytes(bytes), branch: BRANCH }) });
+      if (!r.ok) throw new Error('העלאת הקובץ נכשלה: ' + ((await r.json()).message || r.status));
+      delete a.file;
+    }
+    btn.textContent = 'שומר הגדרות…';
+    const text = publicJson(cfg);
+    const r = await gh('ads.json', { method: 'PUT', body: JSON.stringify({ message: 'עדכון פרסומות', content: b64FromText(text), branch: BRANCH, ...(sha ? { sha } : {}) }) });
+    const j = await r.json();
+    if (r.status === 409 || r.status === 422) throw new Error('הקובץ השתנה ממקום אחר בינתיים. טען מחדש את הדף ונסה שוב.');
+    if (!r.ok) throw new Error(j.message || r.status);
+    sha = j.content.sha; saved = text;
+    const used = new Set(cfg.ads.map(a => a.media));
+    for (const m of removed) {
+      if (used.has(m)) continue;
+      try { const g = await gh(encodeURIComponent(m)); if (g.ok) { const gj = await g.json(); await gh(encodeURIComponent(m), { method: 'DELETE', body: JSON.stringify({ message: 'מחיקת קובץ של מודעה שנמחקה', sha: gj.sha, branch: BRANCH }) }); } } catch (e) {}
+    }
+    removed.clear();
+    toast('✅ נשמר! הטלפונים יתעדכנו תוך כ-10 דקות.', 6000);
+    render();
+  } catch (e) { alert('השמירה נכשלה: ' + e.message); }
+  btn.disabled = false; btn.textContent = '💾 שמור ופרסם'; touch();
+}
+
+$('#save').onclick = save;
+$('#undo').onclick = () => { if (confirm('לבטל את כל השינויים שלא נשמרו?')) { cfg = fromJson(JSON.parse(saved || '{"enabled":true,"ads":[]}')); removed.clear(); render(); } };
+$('#logout').onclick = () => { if (!confirm('להתנתק? תצטרך להדביק את המפתח שוב.')) return; try { localStorage.removeItem('hk_ads_token'); } catch (e) {} token = null; loginScreen(); };
+window.addEventListener('beforeunload', e => { if (cfg && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+token ? load() : loginScreen();
+</script>
+</body>
+</html>
