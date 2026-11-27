@@ -6,8 +6,7 @@
       "click": "https://example.com",
       "ratio": 4,
       "start": "2026-11-01",
-      "end": "2026-12-31",
-      "enabled": false
+      "end": "2026-12-31"
     },
     {
       "video": "test2.mp4",
