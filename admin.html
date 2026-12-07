@@ -36,7 +36,7 @@
   .ad .media { width:100%; border-radius:10px; background:#111; display:block; }
   .ad .media.empty { aspect-ratio:4; display:flex; align-items:center; justify-content:center; color:#bbb; font-size:14px; }
   .badge { display:inline-block; font-size:13px; padding:3px 9px; border-radius:20px; font-weight:600; }
-  .b-live { background:#e8f5e9; color:var(--ok); } .b-future { background:#e3f2fd; color:var(--pri); } .b-past { background:#fdecea; color:var(--bad); } .b-off { background:#eceff1; color:#455a64; }
+  .b-live { background:#e8f5e9; color:var(--ok); } .b-future { background:#e3f2fd; color:var(--pri); } .b-past { background:#fdecea; color:var(--bad); } .b-off { background:#eceff1; color:#455a64; } .b-test { background:#f3e5f5; color:#7b1fa2; }
   .chk { display:inline-flex; align-items:center; gap:6px; margin-left:14px; font-size:15px; }
   .chk input { width:18px; height:18px; }
   .savebar { position:sticky; bottom:0; background:#fffde7; border-top:1px solid #f0e6a0; padding:12px 16px; display:none; align-items:center; justify-content:space-between; gap:10px; }
@@ -55,7 +55,7 @@
 <main id="app"><div class="card">טוען…</div></main>
 <div class="savebar" id="savebar">
   <span>יש שינויים שלא נשמרו</span>
-  <span class="row"><button id="undo">בטל שינויים</button><button class="pri" id="save">💾 שמור ופרסם</button></span>
+  <span class="row"><button id="undo">בטל שינויים</button><button class="pri" id="save">💾 שמור</button></span>
 </div>
 <div id="msg"></div>
 
@@ -87,7 +87,7 @@ const textFromB64 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace
 
 // ---------- clean JSON exactly as the app reads it ----------
 function publicJson(c) {
-  const out = { enabled: !!c.enabled, ads: c.ads.map(a => {
+  const one = a => {
     const o = {};
     if (a.name) o.name = a.name;
     o[a.kind] = a.media;
@@ -98,19 +98,24 @@ function publicJson(c) {
     const w = []; if (a.main) w.push('main'); if (a.quick) w.push('quick');
     if (w.length === 1) o.where = w;
     if (!a.enabled || w.length === 0) o.enabled = false;
-    return o; }) };
+    return o; };
+  const out = { enabled: !!c.enabled, ads: c.ads.filter(a => !a.test).map(one) };
+  const test = c.ads.filter(a => a.test).map(one);   // a separate list: only tester phones read it
+  if (test.length) out.test = test;
   return JSON.stringify(out, null, 2) + '\n';
 }
 function fromJson(j) {
-  return { enabled: j.enabled !== false, ads: (j.ads || []).map(o => {
+  const one = test => o => {
     const where = Array.isArray(o.where) ? o.where : ['main', 'quick'];
     return { name: o.name || '', kind: o.video ? 'video' : 'image', media: o.video || o.image || '', click: o.click || '',
       ratio: o.ratio || 4, start: o.start || '', end: o.end || '', main: where.includes('main'), quick: where.includes('quick'),
-      enabled: o.enabled !== false };
-  }) };
+      enabled: o.enabled !== false, test };
+  };
+  return { enabled: j.enabled !== false, ads: [...(j.ads || []).map(one(false)), ...(j.test || []).map(one(true))] };
 }
 function status(a) {
   if (!a.enabled || (!a.main && !a.quick)) return ['off', 'מושבתת'];
+  if (a.test) return ['test', '🧪 רק לבודקים'];
   const t = today();
   if (a.start && a.start > t) return ['future', 'תתחיל ב-' + fmt(a.start)];
   if (a.end && a.end < t) return ['past', 'הסתיימה'];
@@ -171,6 +176,8 @@ function renderNow() {
   if (!cfg.enabled) { cls = 'off'; t = '⚪ כרגע: הפרסומות כבויות – באפליקציה אין שום פס.'; }
   else if (!live.length) { cls = 'house'; t = '🟠 כרגע: אין מודעה בתוקף – מוצג הפס "מקום פרסום זה יכול להיות שלך".'; }
   else { cls = 'on'; t = live.length === 1 ? '🟢 כרגע: מוצגת מודעה אחת.' : `🟢 כרגע: ${live.length} מודעות מתחלפות, אחת בכל פתיחה, לפי הסדר.`; }
+  const n = cfg.ads.filter(a => status(a)[0] === 'test').length;
+  if (n) t += ` 🧪 לבודקים בלבד: ${n}.`;
   el.className = 'now ' + cls; el.textContent = t + (dirty() ? ' (אחרי שמירה)' : '');
 }
 
@@ -186,6 +193,7 @@ function render() {
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <span class="row"><b>${i + 1}.</b> <span class="badge b-${k}">${label}</span>${a.file ? ' <span class="badge b-future">קובץ חדש – יעלה בשמירה</span>' : ''}</span>
         <span class="row">
+          ${a.test ? '<button data-a="pub" class="pri">📢 פרסם לכולם</button>' : ''}
           <button data-a="up" ${i === 0 ? 'disabled' : ''} title="העלה בסדר">▲</button>
           <button data-a="down" ${i === cfg.ads.length - 1 ? 'disabled' : ''} title="הורד בסדר">▼</button>
           <button data-a="del" class="bad">🗑 מחק</button>
@@ -204,6 +212,7 @@ function render() {
         <label class="chk"><input type="checkbox" data-k="main" ${a.main ? 'checked' : ''}> במסך הראשי</label>
         <label class="chk"><input type="checkbox" data-k="quick" ${a.quick ? 'checked' : ''}> בחלון השיתוף</label>
         <label class="chk"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> פעילה</label>
+        <label class="chk"><input type="checkbox" data-k="test" ${a.test ? 'checked' : ''}> 🧪 רק לבודקים</label>
       </div>
       <p class="mute" style="margin-top:8px">קובץ: <code>${esc(a.media || '—')}</code> · יחס ${a.ratio}:1</p>
     </div>`; }).join('');
@@ -223,6 +232,7 @@ function render() {
   </div>
   <div class="card mute">
     <p>💡 סרטון: MP4, רחב ונמוך (למשל 1200×300), בלי קול, עד ${WARN_MB}MB. אפשר גם תמונה (JPG/PNG).</p>
+    <p>🧪 "רק לבודקים": המודעה מוצגת רק בטלפונים במצב בודק, גם כשהפרסומות כבויות ובלי קשר לתאריכים. להפעלה בטלפון: 7 הקשות על מספר הגרסה במסך הראשי.</p>
     <p>⏱ אחרי שמירה הטלפונים מתעדכנים תוך כ-10 דקות, בפתיחה הבאה של האפליקציה.</p>
   </div>`;
 
@@ -243,6 +253,10 @@ function render() {
       const i = +card.dataset.i;
       if (b.dataset.a === 'up') [cfg.ads[i - 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i - 1]];
       if (b.dataset.a === 'down') [cfg.ads[i + 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i + 1]];
+      if (b.dataset.a === 'pub') {
+        if (!confirm('לפרסם את המודעה' + (a.name ? ' "' + a.name + '"' : '') + ' לכל המשתמשים?' + (cfg.enabled ? '' : '\n\nשים לב: המתג "פרסומות באפליקציה" כבוי, והיא לא תוצג עד שתדליק אותו.') + '\n\nגם שאר השינויים שלא נשמרו יישמרו.')) return;
+        a.test = false; render(); save(); return;
+      }
       if (b.dataset.a === 'del') { if (!confirm('למחוק את המודעה' + (a.name ? ' "' + a.name + '"' : '') + '?')) return; if (!a.file && a.media && !/^https?:/.test(a.media)) removed.add(a.media); cfg.ads.splice(i, 1); }
       render(); touch();
     });
@@ -262,10 +276,10 @@ function addFile(f) {
     const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const t = today();
     cfg.ads.push({ name: f.name.replace(/\.[^.]+$/, ''), kind: isVideo ? 'video' : 'image', media: `ad-${stamp}.${ext}`, click: '', ratio,
-      start: t, end: '', main: true, quick: true, enabled: true, file: f, preview: url });
+      start: t, end: '', main: true, quick: true, enabled: true, test: true, file: f, preview: url });
     render(); touch();
     setTimeout(() => { const all = document.querySelectorAll('.ad'); all[all.length - 1]?.scrollIntoView({ behavior: 'smooth' }); }, 50);
-    toast('נוספה מודעה. מלא קישור ותאריכים ולחץ "שמור ופרסם".', 5000);
+    toast('נוספה מודעה לבודקים בלבד. מלא קישור ותאריכים ולחץ "שמור".', 5000);
   };
   if (isVideo) { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => done(v.videoWidth, v.videoHeight); v.onerror = () => done(0, 0); v.src = url; }
   else { const im = new Image(); im.onload = () => done(im.naturalWidth, im.naturalHeight); im.onerror = () => done(0, 0); im.src = url; }
@@ -299,7 +313,7 @@ async function save() {
     toast('✅ נשמר! הטלפונים יתעדכנו תוך כ-10 דקות.', 6000);
     render();
   } catch (e) { alert('השמירה נכשלה: ' + e.message); }
-  btn.disabled = false; btn.textContent = '💾 שמור ופרסם'; touch();
+  btn.disabled = false; btn.textContent = '💾 שמור'; touch();
 }
 
 $('#save').onclick = save;
