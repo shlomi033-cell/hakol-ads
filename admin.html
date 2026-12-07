@@ -174,7 +174,7 @@ function renderNow() {
   const live = cfg.ads.filter(a => status(a)[0] === 'live');
   let cls, t;
   if (!cfg.enabled) { cls = 'off'; t = '⚪ כרגע: הפרסומות כבויות – באפליקציה אין שום פס.'; }
-  else if (!live.length) { cls = 'house'; t = '🟠 כרגע: אין מודעה בתוקף – מוצג הפס "מקום פרסום זה יכול להיות שלך".'; }
+  else if (!live.length) { cls = 'house'; t = '🟠 כרגע: אין מודעה פעילה לכולם – באפליקציה לא מוצג כלום.'; }
   else { cls = 'on'; t = live.length === 1 ? '🟢 כרגע: מוצגת מודעה אחת.' : `🟢 כרגע: ${live.length} מודעות מתחלפות, אחת בכל פתיחה, לפי הסדר.`; }
   const n = cfg.ads.filter(a => status(a)[0] === 'test').length;
   if (n) t += ` 🧪 לבודקים בלבד: ${n}.`;
@@ -203,7 +203,7 @@ function render() {
       <label class="f">שם המודעה (רק בשבילך)</label>
       <input type="text" data-k="name" value="${esc(a.name)}" placeholder="למשל: פיצה של משה">
       <label class="f">לאן לוקחת לחיצה על המודעה</label>
-      <input type="url" data-k="click" value="${esc(a.click)}" placeholder="https://… (אפשר להשאיר ריק)" dir="ltr">
+      <input type="url" data-k="click" value="${esc(a.click)}" placeholder="https://… או mailto:… (אפשר להשאיר ריק)" dir="ltr">
       <div class="row">
         <div class="grow"><label class="f">מתאריך (ריק = מיד)</label><input type="date" data-k="start" value="${a.start}"></div>
         <div class="grow"><label class="f">עד תאריך, כולל (ריק = בלי סוף)</label><input type="date" data-k="end" value="${a.end}"></div>
@@ -220,7 +220,7 @@ function render() {
   $('#app').innerHTML = `
   <div class="card">
     <label class="switch"><input type="checkbox" id="master" ${cfg.enabled ? 'checked' : ''}> פרסומות באפליקציה</label>
-    <p class="mute">כיבוי = האפליקציה נראית בדיוק כמו בלי פרסומות. הדלקה בלי מודעה בתוקף = פס "מקום פרסום זה יכול להיות שלך".</p>
+    <p class="mute">כיבוי = האפליקציה נראית בדיוק כמו בלי פרסומות.</p>
     <div id="now" style="margin-top:10px"></div>
   </div>
   <div class="card">
@@ -286,8 +286,8 @@ function addFile(f) {
 }
 
 async function save() {
-  const bad = cfg.ads.find(a => a.click && !/^https?:\/\//i.test(a.click));
-  if (bad) { alert('קישור חייב להתחיל ב-https:// (במודעה "' + (bad.name || '') + '")'); return; }
+  const bad = cfg.ads.find(a => a.click && !/^(https?:\/\/|mailto:)/.test(a.click));
+  if (bad) { alert('קישור חייב להתחיל ב-https:// או ב-mailto: (במודעה "' + (bad.name || '') + '")'); return; }
   const btn = $('#save'); btn.disabled = true; btn.textContent = 'שומר…';
   try {
     for (const a of cfg.ads.filter(a => a.file)) {
