@@ -8,6 +8,13 @@
       "ratio": 4,
       "start": "2026-12-07",
       "enabled": false
+    },
+    {
+      "name": "sifriyat-beitel-demo",
+      "video": "ad-20261207172243.mp4",
+      "ratio": 4,
+      "start": "2026-12-07",
+      "enabled": false
     }
   ]
 }
