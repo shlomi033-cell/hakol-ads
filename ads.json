@@ -6,15 +6,13 @@
       "name": "halluz-ad",
       "video": "ad-20261207171535.mp4",
       "ratio": 4,
-      "start": "2026-12-07",
-      "enabled": false
+      "start": "2026-12-07"
     },
     {
       "name": "sifriyat-beitel-demo",
       "video": "ad-20261207172243.mp4",
       "ratio": 4,
-      "start": "2026-12-07",
-      "enabled": false
+      "start": "2026-12-07"
     }
   ]
 }
