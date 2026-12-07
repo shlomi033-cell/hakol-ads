@@ -1,4 +1,13 @@
 {
   "enabled": true,
-  "ads": []
+  "ads": [],
+  "test": [
+    {
+      "name": "halluz-ad",
+      "video": "ad-20261207171535.mp4",
+      "ratio": 4,
+      "start": "2026-12-07",
+      "enabled": false
+    }
+  ]
 }
