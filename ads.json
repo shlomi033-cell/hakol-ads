@@ -4,9 +4,10 @@
   "test": [
     {
       "name": "halluz-ad",
-      "video": "ad-20261207171535.mp4",
+      "video": "ad-20261207195001.mp4",
       "ratio": 4,
-      "start": "2026-12-07"
+      "start": "2026-12-07",
+      "click": "https://halluz.beitel.workers.dev/"
     },
     {
       "name": "sifriyat-beitel-demo",
@@ -16,7 +17,7 @@
     },
     {
       "name": "לפרסום כאן (שלי)",
-      "video": "ad-20261207193500.mp4",
+      "video": "ad-20261207195002.mp4",
       "click": "mailto:shlomi033@gmail.com?subject=%D7%A4%D7%A8%D7%A1%D7%95%D7%9D%20%D7%91%D7%90%D7%A4%D7%9C%D7%99%D7%A7%D7%A6%D7%99%D7%94%20%D7%94%D7%A7%D7%95%D7%9C%20%D7%9B%D7%AA%D7%95%D7%91",
       "ratio": 4
     }
