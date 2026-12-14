@@ -79,6 +79,9 @@ let tab = 'hakol'; try { tab = TABS[localStorage.getItem('hk_ads_tab')] ? localS
 const T = () => TABS[tab];
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
 const MAX_MB = 8, WARN_MB = 3;
+const TEXT_LINES = 2, LINE_CHARS = 45;   // the app and the site shrink the font so each line fits one line on any phone
+const clampText = t => t.split('\n').slice(0, TEXT_LINES).map(l => l.slice(0, LINE_CHARS)).join('\n');
+const countText = t => t.split('\n').map((l, i) => `שורה ${i + 1}: ${l.length}/${LINE_CHARS}`).join(' · ');
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=hakol-ads+admin&description=' +
   encodeURIComponent('דף ניהול הפרסומות של הקול כתוב') + '&target_name=' + OWNER + '&contents=write';
 
@@ -221,7 +224,7 @@ function render() {
         </span>
       </div>
       ${media}
-      ${a.kind === 'text' ? `<label class="f">הטקסט (שורה חדשה = Enter)</label><textarea data-k="text">${esc(a.text)}</textarea>` : ''}
+      ${a.kind === 'text' ? `<label class="f">הטקסט – עד ${TEXT_LINES} שורות, עד ${LINE_CHARS} תווים בשורה (שורה חדשה = Enter)</label><textarea data-k="text" rows="2">${esc(a.text)}</textarea><p class="mute" data-cnt>${countText(a.text)}</p>` : ''}
       <label class="f">שם המודעה (רק בשבילך)</label>
       <input type="text" data-k="name" value="${esc(a.name)}" placeholder="למשל: פיצה של משה">
       <label class="f">לאן לוקחת לחיצה על המודעה</label>
@@ -274,7 +277,11 @@ function render() {
       const ev = inp.type === 'checkbox' ? 'change' : 'input';
       inp.addEventListener(ev, () => {
         a[inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : inp.tagName === 'TEXTAREA' ? inp.value : inp.value.trim();
-        if (inp.dataset.k === 'text') card.querySelector('.txt').textContent = a.text;
+        if (inp.dataset.k === 'text') {
+          const c = clampText(inp.value);
+          if (c !== inp.value) { const pos = inp.selectionStart; inp.value = c; inp.setSelectionRange(pos, pos); toast(`עד ${TEXT_LINES} שורות, עד ${LINE_CHARS} תווים בשורה`); }
+          a.text = c; card.querySelector('.txt').textContent = c; card.querySelector('[data-cnt]').textContent = countText(c);
+        }
         if (inp.type === 'checkbox' || inp.type === 'date') { if (a.start && a.end && a.end < a.start) toast('תאריך הסיום לפני תאריך ההתחלה'); render(); }
         touch();
       });
