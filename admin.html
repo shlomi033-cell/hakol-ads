@@ -214,6 +214,7 @@ function render() {
         <span class="row"><b>${i + 1}.</b> <span class="badge b-${k}">${label}</span>${a.file ? ' <span class="badge b-future">קובץ חדש – יעלה בשמירה</span>' : ''}</span>
         <span class="row">
           ${a.test ? '<button data-a="pub" class="pri">📢 פרסם לכולם</button>' : ''}
+          ${tab === 'yom' ? '<button data-a="dup" title="יוצר עותק מתחתיו, לעריכה">⧉ שכפל</button>' : ''}
           <button data-a="up" ${i === 0 ? 'disabled' : ''} title="העלה בסדר">▲</button>
           <button data-a="down" ${i === cfg.ads.length - 1 ? 'disabled' : ''} title="הורד בסדר">▼</button>
           <button data-a="del" class="bad">🗑 מחק</button>
@@ -284,6 +285,13 @@ function render() {
     });
     card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       const i = +card.dataset.i;
+      if (b.dataset.a === 'dup') {   // a picture's copy shares its file; save() deletes a file only when no item uses it
+        if (a.file) { alert('קודם לחץ "שמור" כדי להעלות את הקובץ, ואז שכפל.'); return; }
+        cfg.ads.splice(i + 1, 0, { ...a, where: [...a.where], name: (a.name || '') + ' (עותק)' });
+        render(); touch();
+        setTimeout(() => document.querySelectorAll('.ad')[i + 1]?.scrollIntoView({ behavior: 'smooth' }), 50);
+        return;
+      }
       if (b.dataset.a === 'up') [cfg.ads[i - 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i - 1]];
       if (b.dataset.a === 'down') [cfg.ads[i + 1], cfg.ads[i]] = [cfg.ads[i], cfg.ads[i + 1]];
       if (b.dataset.a === 'pub') {

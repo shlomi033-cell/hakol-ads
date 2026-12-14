@@ -1,0 +1,30 @@
+{
+  "enabled": true,
+  "ads": [],
+  "test": [
+    {
+      "name": "דוגמה – הקדשה",
+      "text": "הלימוד היום לעילוי נשמת\nפלוני בן פלוני ז\"ל",
+      "sec": 8,
+      "where": [
+        "hub",
+        "tanach",
+        "mishna",
+        "musar"
+      ]
+    },
+    {
+      "name": "דוגמה – תמונה",
+      "image": "yom-20261214212500.png",
+      "ratio": 0.8,
+      "sec": 8,
+      "ad": true,
+      "where": [
+        "hub",
+        "tanach",
+        "mishna",
+        "musar"
+      ]
+    }
+  ]
+}
