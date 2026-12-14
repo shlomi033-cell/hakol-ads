@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>ניהול פרסומות</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700&display=swap">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#1565c0">
@@ -49,7 +50,7 @@
   .tabs button { flex:1; font-weight:600; border-radius:12px 12px 0 0; border-bottom:none; }
   .tabs button.on { background:var(--pri); color:#fff; border-color:var(--pri); }
   textarea { font:inherit; width:100%; min-height:80px; padding:9px 10px; border:1px solid var(--line); border-radius:10px; resize:vertical; }
-  .ad .txt { background:#f7f3ea; border-radius:10px; padding:18px 14px; text-align:center; white-space:pre-line; font-size:17px; min-height:60px; }
+  .ad .txt { background:#f7f3ea; border-radius:10px; padding:18px 14px; text-align:center; white-space:pre-line; font-size:19px; font-weight:700; font-family:"Frank Ruhl Libre", David, serif; line-height:1.5; min-height:60px; }
 </style>
 </head>
 <body>
@@ -109,6 +110,7 @@ function publicJson(c) {
     if (a.click) o.click = a.click;
     if (a.kind !== 'text') o.ratio = a.ratio || 4;
     if (T().text && a.kind !== 'video') o.sec = +a.sec || 8;
+    if (tab === 'yom' && a.ad) o.ad = true;   // the "מודעה" label; a dedication goes without it
     if (a.start) o.start = a.start;
     if (a.end) o.end = a.end;
     const w = T().places.map(p => p[0]).filter(p => a.where.includes(p));
@@ -126,7 +128,7 @@ function fromJson(j) {
   const one = test => o => {
     const where = Array.isArray(o.where) ? o.where : T().defWhere;
     return { name: o.name || '', kind: o.text ? 'text' : o.video ? 'video' : 'image', media: o.video || o.image || '', text: o.text || '', click: o.click || '',
-      ratio: o.ratio || 4, sec: o.sec || 8, start: o.start || '', end: o.end || '', where: [...where],
+      ratio: o.ratio || 4, sec: o.sec || 8, ad: o.ad === true, start: o.start || '', end: o.end || '', where: [...where],
       enabled: o.enabled !== false, test };
   };
   return { enabled: j.enabled !== false, ads: [...(j.ads || []).map(one(false)), ...(j.test || []).map(one(true))] };
@@ -231,6 +233,7 @@ function render() {
       <div style="margin-top:12px">
         ${T().places.map(([k, l]) => `<label class="chk"><input type="checkbox" data-p="${k}" ${a.where.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
         <label class="chk"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> פעילה</label>
+        ${tab === 'yom' ? `<label class="chk" title="לפרסומת מסחרית – חובה לפי Google Play. להקדשה (לעילוי נשמת / לרפואת) – בלי."><input type="checkbox" data-k="ad" ${a.ad ? 'checked' : ''}> 🏷 תווית "מודעה"</label>` : ''}
         ${T().test ? `<label class="chk"><input type="checkbox" data-k="test" ${a.test ? 'checked' : ''}> 🧪 רק לבודקים</label>` : ''}
       </div>
       ${a.kind === 'text' ? '' : `<p class="mute" style="margin-top:8px">קובץ: <code>${esc(a.media || '—')}</code> · יחס ${a.ratio}:1</p>`}
@@ -251,6 +254,7 @@ function render() {
   </div>
   <div class="card mute">
     <p>💡 סרטון: MP4, ${tab === 'yom' ? 'מומלץ רחב (למשל 1200×600)' : 'רחב ונמוך (למשל 1200×300)'}, בלי קול, עד ${WARN_MB}MB. אפשר גם תמונה (JPG/PNG).</p>
+    ${tab === 'yom' ? '<p>🏷 תווית "מודעה": לסמן בפרסומת מסחרית (חובה לפי Google Play). בהקדשה – לעילוי נשמת, לרפואת – להוריד את הסימון.</p>' : ''}
     ${T().test ? '<p>🧪 "רק לבודקים": המודעה מוצגת רק בטלפונים במצב בודק, גם כשהפרסומות כבויות ובלי קשר לתאריכים. להפעלה בטלפון: 7 הקשות על מספר הגרסה במסך הראשי.</p>' : ''}
     <p>⏱ אחרי שמירה הטלפונים מתעדכנים תוך כ-10 דקות, בפתיחה הבאה של האפליקציה.</p>
   </div>`;
@@ -258,7 +262,7 @@ function render() {
   $('#master').onchange = e => { cfg.enabled = e.target.checked; touch(); };
   $('#add').onclick = () => $('#pick').click();
   if ($('#addText')) $('#addText').onclick = () => {
-    cfg.ads.push({ name: '', kind: 'text', media: '', text: '', click: '', ratio: 4, sec: 8, start: today(), end: '', where: [...T().defWhere], enabled: true, test: T().test });
+    cfg.ads.push({ name: '', kind: 'text', media: '', text: '', click: '', ratio: 4, sec: 8, start: today(), end: '', where: [...T().defWhere], enabled: true, test: T().test, ad: false });
     render(); touch();
     setTimeout(() => { const all = document.querySelectorAll('.ad'); all[all.length - 1]?.scrollIntoView({ behavior: 'smooth' }); all[all.length - 1]?.querySelector('textarea')?.focus(); }, 50);
   };
@@ -306,7 +310,7 @@ function addFile(f) {
     const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const t = today();
     cfg.ads.push({ name: f.name.replace(/\.[^.]+$/, ''), kind: isVideo ? 'video' : 'image', media: `${tab === 'hakol' ? 'ad' : 'yom'}-${stamp}.${ext}`, text: '', click: '', ratio, sec: 8,
-      start: t, end: '', where: [...T().defWhere], enabled: true, test: T().test, file: f, preview: url });
+      start: t, end: '', where: [...T().defWhere], enabled: true, test: T().test, ad: tab === 'yom', file: f, preview: url });
     render(); touch();
     setTimeout(() => { const all = document.querySelectorAll('.ad'); all[all.length - 1]?.scrollIntoView({ behavior: 'smooth' }); }, 50);
     toast(T().test ? 'נוספה מודעה לבודקים בלבד. ' + (tab === 'yom' ? 'סמן מסכים, ' : '') + 'מלא קישור ותאריכים ולחץ "שמור".' : 'נוסף פריט. סמן באילו מסכים להציג ולחץ "שמור".', 5000);
