@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>ניהול פרסומות</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700&display=swap">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#1565c0">
@@ -50,6 +50,7 @@
   .tabs button { flex:1; font-weight:600; border-radius:12px 12px 0 0; border-bottom:none; }
   .tabs button.on { background:var(--pri); color:#fff; border-color:var(--pri); }
   textarea { font:inherit; width:100%; min-height:80px; padding:9px 10px; border:1px solid var(--line); border-radius:10px; resize:vertical; }
+  .ad svg.dd { display:block; width:100%; height:auto; border-radius:10px; }
   .ad .txt { background:#f7f3ea; border-radius:10px; padding:18px 14px; text-align:center; white-space:pre-line; font-size:19px; font-weight:700; font-family:"Frank Ruhl Libre", David, serif; line-height:1.5; min-height:60px; }
 </style>
 </head>
@@ -81,6 +82,47 @@ const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
 const MAX_MB = 8, WARN_MB = 3;
 const TEXT_LINES = 2, LINE_CHARS = 45;   // the app and the site shrink the font so each line fits one line on any phone
 const clampText = t => t.split('\n').slice(0, TEXT_LINES).map(l => l.slice(0, LINE_CHARS)).join('\n');
+const DD_BOOK = `<g transform="translate(190,200)">
+  <ellipse cy="96" rx="132" ry="14" fill="#A8823E" opacity=".14"/>
+  <path d="M-134,-58 L-134,84 Q-67,66 0,92 Q67,66 134,84 L134,-58" fill="#E9DFC9" stroke="#A8823E" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M0,-66 Q-62,-94 -124,-74 L-124,72 Q-62,54 0,80 Z" fill="#FFFDF8" stroke="#A8823E" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M0,-66 Q62,-94 124,-74 L124,72 Q62,54 0,80 Z" fill="#FFFDF8" stroke="#A8823E" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-106,-46 Q-58,-62 -16,-46 M-106,-22 Q-58,-38 -16,-22 M-106,2 Q-58,-14 -16,2 M-106,26 Q-58,10 -16,26 M-106,50 Q-58,34 -16,50 M16,-46 Q58,-62 106,-46 M16,-22 Q58,-38 106,-22 M16,2 Q58,-14 106,2 M16,26 Q58,10 106,26 M16,50 Q58,34 106,50" fill="none" stroke="#A8823E" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+  <path d="M0,-66 L0,80" stroke="#A8823E" stroke-width="3"/>
+</g>`;
+const DD_CANDLE = `<defs>
+  <radialGradient id="ddg"><stop offset="0" stop-color="#FFD173" stop-opacity=".55"/><stop offset="1" stop-color="#FFD173" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ddb"><stop offset="0" stop-color="#DBD1BD"/><stop offset=".45" stop-color="#FFFDF5"/><stop offset="1" stop-color="#CCC2AD"/></linearGradient>
+  <linearGradient id="ddf" x2="0" y2="1"><stop offset="0" stop-color="#FFED99"/><stop offset=".6" stop-color="#FFA633"/><stop offset="1" stop-color="#F2661A"/></linearGradient></defs>
+<circle cx="190" cy="130" r="120" fill="url(#ddg)"/>
+<rect x="152" y="175" width="76" height="175" rx="10" fill="url(#ddb)"/>
+<ellipse cx="190" cy="178" rx="38" ry="9" fill="#D9CFBA"/>
+<path d="M190,176 L190,160" stroke="#332B24" stroke-width="3"/>
+<path d="M190,92 C216,125 210,162 190,165 C170,162 164,125 190,92 Z" fill="url(#ddf)"/>
+<path d="M190,125 C199,140 197,160 190,161 C183,160 181,140 190,125 Z" fill="#FFFFE6" opacity=".9"/>
+<rect x="130" y="346" width="120" height="10" rx="5" fill="#A8823E"/>`;
+/* Same drawing as the app (Promos.Dedication) and the site (app.js). A dedication drawn from its two names: "הלימוד לעילוי נשמת" / the name / "ולרפואת …". */
+function dedicSvg(o, esc) {
+  const il = (o.ilui || '').trim(), rf = (o.refua || '').trim();
+  const [top, big, bottom] = il ? ['הלימוד לעילוי נשמת', il, rf ? 'ולרפואת ' + rf : ''] : ['הלימוד לרפואת', rf, ''];
+  const y = bottom ? [105, 185] : [130, 230];
+  return `<svg class="dd" viewBox="0 0 1200 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc([top, big, bottom].join(' '))}">
+<rect width="1200" height="400" fill="#FAF8F3"/>
+<rect x="18" y="18" width="1164" height="364" rx="26" fill="none" stroke="#A8823E" stroke-width="3"/>
+<rect x="30" y="30" width="1140" height="340" rx="18" fill="none" stroke="#A8823E" stroke-width="1.2"/>
+${o.candle ? DD_CANDLE : DD_BOOK}
+<g font-family="'Frank Ruhl Libre',serif" text-anchor="middle" dominant-baseline="central" direction="rtl">
+<text x="740" y="${y[0]}" font-size="44" fill="#5A6672">${esc(top)}</text>
+<text x="740" y="${y[1]}" font-size="72" font-weight="700" fill="#1C2530">${esc(big)}</text>
+${bottom ? `<line x1="670" x2="810" y1="240" y2="240" stroke="#A8823E" stroke-width="2"/><text x="740" y="290" font-size="48" fill="#7A5A22">${esc(bottom)}</text>` : ''}
+</g></svg>`;
+}
+/* Long names shrink rather than run into the picture. */
+function fitDedic(root) {
+  root.querySelectorAll('svg.dd text').forEach(t => { let n = +t.getAttribute('font-size'); while (n > 28 && t.getComputedTextLength() > 760) t.setAttribute('font-size', n -= 2); });
+}
+
+const NAME_CHARS = 30;
 const countText = t => t.split('\n').map((l, i) => `שורה ${i + 1}: ${l.length}/${LINE_CHARS}`).join(' · ');
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=hakol-ads+admin&description=' +
   encodeURIComponent('דף ניהול הפרסומות של הקול כתוב') + '&target_name=' + OWNER + '&contents=write';
@@ -109,11 +151,12 @@ function publicJson(c) {
   const one = a => {
     const o = {};
     if (a.name) o.name = a.name;
-    o[a.kind] = a.kind === 'text' ? a.text : a.media;
+    if (a.kind === 'dedic') { if (a.ilui) o.ilui = a.ilui; if (a.refua) o.refua = a.refua; if (a.candle) o.candle = true; }
+    else o[a.kind] = a.kind === 'text' ? a.text : a.media;
     if (a.click) o.click = a.click;
-    if (a.kind !== 'text') o.ratio = a.ratio || 4;
+    if (a.kind !== 'text' && a.kind !== 'dedic') o.ratio = a.ratio || 4;
     if (T().text && a.kind !== 'video') o.sec = +a.sec || 8;
-    if (tab === 'yom' && a.ad) o.ad = true;   // the "מודעה" label; a dedication goes without it
+    if (tab === 'yom' && a.ad && a.kind !== 'dedic') o.ad = true;   // the "מודעה" label; a dedication goes without it
     if (a.start) o.start = a.start;
     if (a.end) o.end = a.end;
     const w = T().places.map(p => p[0]).filter(p => a.where.includes(p));
@@ -130,7 +173,7 @@ function publicJson(c) {
 function fromJson(j) {
   const one = test => o => {
     const where = Array.isArray(o.where) ? o.where : T().defWhere;
-    return { name: o.name || '', kind: o.text ? 'text' : o.video ? 'video' : 'image', media: o.video || o.image || '', text: o.text || '', click: o.click || '',
+    return { name: o.name || '', kind: o.ilui || o.refua ? 'dedic' : o.text ? 'text' : o.video ? 'video' : 'image', ilui: o.ilui || '', refua: o.refua || '', candle: o.candle === true, media: o.video || o.image || '', text: o.text || '', click: o.click || '',
       ratio: o.ratio || 4, sec: o.sec || 8, ad: o.ad === true, start: o.start || '', end: o.end || '', where: [...where],
       enabled: o.enabled !== false, test };
   };
@@ -209,7 +252,7 @@ function render() {
   const ads = cfg.ads.map((a, i) => {
     const [k, label] = status(a);
     const src = a.preview || a.media;
-    const media = a.kind === 'text' ? `<div class="txt">${esc(a.text) || '<span class="mute">כתוב טקסט למטה</span>'}</div>` : !src ? '<div class="media empty">אין קובץ</div>' : a.kind === 'video'
+    const media = a.kind === 'dedic' ? `<div class="ddv">${dedicSvg(a, esc)}</div>` : a.kind === 'text' ? `<div class="txt">${esc(a.text) || '<span class="mute">כתוב טקסט למטה</span>'}</div>` : !src ? '<div class="media empty">אין קובץ</div>' : a.kind === 'video'
       ? `<video class="media" src="${esc(src)}" muted loop autoplay playsinline style="aspect-ratio:${a.ratio}" onerror="this.outerHTML='<div class=&quot;media empty&quot;>התצוגה תופיע בעוד כמה דקות</div>'"></video>`
       : `<img class="media" src="${esc(src)}" style="aspect-ratio:${a.ratio};object-fit:cover" alt="">`;
     return `<div class="ad" data-i="${i}">
@@ -224,6 +267,9 @@ function render() {
         </span>
       </div>
       ${media}
+      ${a.kind === 'dedic' ? `<div class="row"><div class="grow"><label class="f">לעילוי נשמת (עד ${NAME_CHARS} תווים)</label><input type="text" data-k="ilui" maxlength="${NAME_CHARS}" value="${esc(a.ilui)}" placeholder="למשל: אליהו בן ארץ ויצחק"></div>
+        <div class="grow"><label class="f">לרפואת (עד ${NAME_CHARS} תווים)</label><input type="text" data-k="refua" maxlength="${NAME_CHARS}" value="${esc(a.refua)}" placeholder="למשל: ארץ בת אסתר"></div></div>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" data-k="candle" ${a.candle ? 'checked' : ''}> 🕯 נר במקום ספר${a.ilui ? '' : ' (נר מתאים לעילוי נשמת, לא לרפואה בלבד)'}</label>` : ''}
       ${a.kind === 'text' ? `<label class="f">הטקסט – עד ${TEXT_LINES} שורות, עד ${LINE_CHARS} תווים בשורה (שורה חדשה = Enter)</label><textarea data-k="text" rows="2">${esc(a.text)}</textarea><p class="mute" data-cnt>${countText(a.text)}</p>` : ''}
       <label class="f">שם המודעה (רק בשבילך)</label>
       <input type="text" data-k="name" value="${esc(a.name)}" placeholder="למשל: פיצה של משה">
@@ -237,10 +283,10 @@ function render() {
       <div style="margin-top:12px">
         ${T().places.map(([k, l]) => `<label class="chk"><input type="checkbox" data-p="${k}" ${a.where.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
         <label class="chk"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> פעילה</label>
-        ${tab === 'yom' ? `<label class="chk" title="לפרסומת מסחרית – חובה לפי Google Play. להקדשה (לעילוי נשמת / לרפואת) – בלי."><input type="checkbox" data-k="ad" ${a.ad ? 'checked' : ''}> 🏷 תווית "מודעה"</label>` : ''}
+        ${tab === 'yom' && a.kind !== 'dedic' ? `<label class="chk" title="לפרסומת מסחרית – חובה לפי Google Play. להקדשה (לעילוי נשמת / לרפואת) – בלי."><input type="checkbox" data-k="ad" ${a.ad ? 'checked' : ''}> 🏷 תווית "מודעה"</label>` : ''}
         ${T().test ? `<label class="chk"><input type="checkbox" data-k="test" ${a.test ? 'checked' : ''}> 🧪 רק לבודקים</label>` : ''}
       </div>
-      ${a.kind === 'text' ? '' : `<p class="mute" style="margin-top:8px">קובץ: <code>${esc(a.media || '—')}</code> · יחס ${a.ratio}:1</p>`}
+      ${a.kind === 'text' || a.kind === 'dedic' ? '' : `<p class="mute" style="margin-top:8px">קובץ: <code>${esc(a.media || '—')}</code> · יחס ${a.ratio}:1</p>`}
     </div>`; }).join('');
 
   $('#app').innerHTML = `
@@ -251,7 +297,7 @@ function render() {
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">המודעות (${cfg.ads.length})</h2>
-      <span class="row">${T().text ? '<button id="addText">➕ טקסט</button>' : ''}<button class="pri" id="add">➕ ${T().text ? 'תמונה / סרטון' : 'הוסף מודעה'}</button></span></div>
+      <span class="row">${T().text ? '<button id="addDedic">🕯 הקדשה</button><button id="addText">➕ טקסט</button>' : ''}<button class="pri" id="add">➕ ${T().text ? 'תמונה / סרטון' : 'הוסף מודעה'}</button></span></div>
     <p class="mute">${T().order}</p>
     ${ads || '<p class="mute" style="margin-top:14px">אין עדיין מודעות. לחץ "הוסף מודעה".</p>'}
     <input type="file" id="pick" accept="video/mp4,image/png,image/jpeg,image/webp" hidden>
@@ -265,6 +311,11 @@ function render() {
 
   $('#master').onchange = e => { cfg.enabled = e.target.checked; touch(); };
   $('#add').onclick = () => $('#pick').click();
+  if ($('#addDedic')) $('#addDedic').onclick = () => {
+    cfg.ads.push({ name: '', kind: 'dedic', media: '', text: '', ilui: '', refua: '', candle: false, click: '', ratio: 3, sec: 8, start: today(), end: '', where: [...T().defWhere], enabled: true, test: T().test, ad: false });
+    render(); touch();
+    setTimeout(() => { const all = document.querySelectorAll('.ad'); all[all.length - 1]?.scrollIntoView({ behavior: 'smooth' }); all[all.length - 1]?.querySelector('[data-k=ilui]')?.focus(); }, 50);
+  };
   if ($('#addText')) $('#addText').onclick = () => {
     cfg.ads.push({ name: '', kind: 'text', media: '', text: '', click: '', ratio: 4, sec: 8, start: today(), end: '', where: [...T().defWhere], enabled: true, test: T().test, ad: false });
     render(); touch();
@@ -277,6 +328,7 @@ function render() {
       const ev = inp.type === 'checkbox' ? 'change' : 'input';
       inp.addEventListener(ev, () => {
         a[inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : inp.tagName === 'TEXTAREA' ? inp.value : inp.value.trim();
+        if (inp.dataset.k === 'ilui' || inp.dataset.k === 'refua') { const v = card.querySelector('.ddv'); v.innerHTML = dedicSvg(a, esc); fitDedic(v); }
         if (inp.dataset.k === 'text') {
           const c = clampText(inp.value);
           if (c !== inp.value) { const pos = inp.selectionStart; inp.value = c; inp.setSelectionRange(pos, pos); toast(`עד ${TEXT_LINES} שורות, עד ${LINE_CHARS} תווים בשורה`); }
@@ -309,6 +361,7 @@ function render() {
       render(); touch();
     });
   });
+  fitDedic($('#app')); document.fonts?.ready.then(() => fitDedic($('#app')));
   touch();
 }
 
@@ -337,6 +390,7 @@ function addFile(f) {
 async function save() {
   const empty = cfg.ads.find(a => a.kind === 'text' && !a.text.trim());
   if (empty) { alert('יש פריט טקסט ריק. כתוב בו טקסט או מחק אותו.'); return; }
+  if (cfg.ads.some(a => a.kind === 'dedic' && !a.ilui.trim() && !a.refua.trim())) { alert('יש הקדשה בלי שם. מלא "לעילוי נשמת" או "לרפואת", או מחק אותה.'); return; }
   const bad = cfg.ads.find(a => a.click && !/^(https?:\/\/|mailto:)/.test(a.click));
   if (bad) { alert('קישור חייב להתחיל ב-https:// או ב-mailto: (במודעה "' + (bad.name || '') + '")'); return; }
   const btn = $('#save'); btn.disabled = true; btn.textContent = 'שומר…';
